@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Mall AI | POS Terminal</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <!-- Link to the CSS file we will create in Step 3 -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="container">
+            <div class="nav flex justify-between items-center p-4">
+                <div class="logo">
+                    <span class="logo-icon"><i class="fa-solid fa-brain text-emerald-500"></i></span>
+                    <span class="logo-text font-bold text-white">SMART MALL <span class="logo-highlight text-emerald-500">AI</span></span>
+                </div>
+                <nav class="nav-menu space-x-4 text-white">
+                    <a href="#features">Features</a>
+                    <a href="#products">Products</a>
+                    <a href="#demo" class="bg-emerald-500 px-4 py-2 rounded-lg text-black font-bold">Try Demo</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Billing Terminal Section -->
+    <section id="demo" class="billing-section py-20 bg-[#020817] text-white">
+        <div class="container mx-auto px-4">
+            <h2 class="text-3xl font-bold text-center mb-10">Smart <span class="text-emerald-500">Billing</span> Terminal</h2>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10 bg-slate-900 p-8 rounded-3xl border border-slate-800">
+                <!-- Left Side: Scanner -->
+                <div class="billing-left space-y-6">
+                    <h3 class="text-xl font-semibold border-b border-slate-700 pb-2">Scan & Add Items</h3>
+
+                    <div class="device-options flex gap-4">
+                        <input type="file" id="phoneFile" class="hidden" onchange="uploadPhone()">
+                        <button onclick="document.getElementById('phoneFile').click()" class="flex-1 bg-slate-800 p-4 rounded-xl hover:bg-slate-700 transition">
+                            <i class="fa-solid fa-upload mb-2"></i><br>Upload Device
+                        </button>
+                        <button onclick="scanPi()" class="flex-1 bg-emerald-500 text-black p-4 rounded-xl font-bold hover:bg-emerald-400 transition">
+                            <i class="fa-solid fa-camera mb-2"></i><br>Use Pi Camera
+                        </button>
+                    </div>
+
+                    <div class="preview-area h-48 bg-black rounded-xl flex items-center justify-center border-2 border-dashed border-slate-700 overflow-hidden">
+                        <img id="preview-img" src="" class="hidden h-full w-full object-contain">
+                        <span id="preview-text" class="text-slate-500">Image preview will appear here</span>
+                    </div>
+
+                    <!-- AI Result Panel -->
+                    <div id="ai-result" class="hidden p-4 bg-emerald-500/10 border border-emerald-500/50 rounded-xl">
+                        <div class="flex justify-between items-center">
+                            <h4 id="res-label" class="text-2xl font-black text-emerald-400 uppercase">ITEM</h4>
+                            <span id="res-conf" class="text-xs font-bold bg-emerald-500 text-black px-2 py-1 rounded">0%</span>
+                        </div>
+                        <p class="text-sm text-slate-400">Unit Price: ₹<span id="res-u-price">0</span>/kg</p>
+                    </div>
+
+                    <div class="weight-input flex flex-col">
+                        <label class="text-xs font-bold text-slate-500 uppercase mb-2">Weight (KG)</label>
+                        <input type="number" id="weight-kg" value="1.0" step="0.1" class="bg-slate-950 border border-slate-700 p-4 rounded-xl text-2xl text-center outline-none focus:border-emerald-500" />
+                    </div>
+
+                    <button onclick="addToBill()" class="w-full bg-white text-black py-4 rounded-xl font-black hover:bg-slate-200 transition">
+                        + Add to Invoice
+                    </button>
+                </div>
+
+                <!-- Right Side: Receipt -->
+                <div class="billing-right">
+                    <div class="receipt bg-white text-black p-8 rounded-xl shadow-2xl min-h-[500px] flex flex-col">
+                        <h3 class="text-center font-black border-b-2 border-slate-100 pb-4">OFFICIAL RECEIPT</h3>
+                        <p class="text-[10px] text-center text-slate-400 mb-6" id="r-date"></p>
+
+                        <div id="cart-list" class="flex-1 space-y-3 font-mono text-sm">
+                            <!-- Items added here -->
+                        </div>
+
+                        <div class="border-t-2 border-black pt-4 mt-6 flex justify-between items-end">
+                            <span class="font-bold">Grand Total</span>
+                            <span class="text-3xl font-black">₹<span id="grand-total">0.00</span></span>
+                        </div>
+
+                        <button onclick="window.print()" class="mt-6 bg-black text-white py-3 rounded-lg font-bold">Print Invoice</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        let activeItem = {}; let total = 0;
+
+        async function uploadPhone() {
+            const fd = new FormData(); fd.append('file', document.getElementById('phoneFile').files[0]);
+            handle('/scan_phone', fd);
+        }
+        async function scanPi() { handle('/scan_pi', new FormData()); }
+
+        async function handle(url, fd) {
+            document.getElementById('preview-text').innerText = "AI ANALYZING...";
+            const res = await fetch(url, {method: 'POST', body: fd});
+            activeItem = await res.json();
+            
+            document.getElementById('res-label').innerText = activeItem.label;
+            document.getElementById('res-u-price').innerText = activeItem.unit_price;
+            document.getElementById('res-conf').innerText = activeItem.conf + "%";
+            
+            document.getElementById('ai-result').classList.remove('hidden');
+            document.getElementById('preview-text').classList.add('hidden');
+            document.getElementById('preview-img').classList.remove('hidden');
+            // Show the captured image
+            document.getElementById('preview-img').src = "/static/uploads/" + (url === '/scan_pi' ? 'pi_cap.jpg' : document.getElementById('phoneFile').files[0].name);
+        }
+
+        function addToBill() {
+            const w = document.getElementById('weight-kg').value;
+            if(!w || w <= 0) return;
+            const sub = (activeItem.unit_price * w).toFixed(2);
+            const row = `<div class="flex justify-between border-b border-slate-100 pb-1">
+                <span>${activeItem.label} (${w}kg)</span>
+                <span class="font-bold">₹${sub}</span>
+            </div>`;
+            document.getElementById('cart-list').innerHTML += row;
+            total += parseFloat(sub);
+            document.getElementById('grand-total').innerText = total.toFixed(2);
+            document.getElementById('ai-result').classList.add('hidden');
+        }
+        document.getElementById('r-date').innerText = new Date().toLocaleString();
+    </script>
+</body>
+</html>
